@@ -112,7 +112,10 @@ public class StashUIManager : MonoBehaviour
         {
             copyFeedbackTimer -= Time.deltaTime;
             if (copyFeedbackTimer <= 0f && copyFeedbackText != null)
+            {
                 copyFeedbackText.text = "";
+                copyFeedbackText.gameObject.SetActive(false);
+            }
         }
 
         if (goldenAlertTimer > 0f)
@@ -440,7 +443,11 @@ public class StashUIManager : MonoBehaviour
         if (onlineSession == null || string.IsNullOrEmpty(onlineSession.JoinCode)) return;
         GUIUtility.systemCopyBuffer = onlineSession.JoinCode;
         copyFeedbackTimer = 2f;
-        if (copyFeedbackText != null) copyFeedbackText.text = "Kode disalin!";
+        if (copyFeedbackText != null)
+        {
+            copyFeedbackText.text = "Kode disalin!";
+            copyFeedbackText.gameObject.SetActive(true);
+        }
     }
 
     private void OnClickStartMatch()
@@ -512,7 +519,7 @@ public class StashUIManager : MonoBehaviour
 
             var scaler = canvasGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1280f, 720f);
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
             canvasGo.AddComponent<GraphicRaycaster>();
@@ -526,78 +533,86 @@ public class StashUIManager : MonoBehaviour
 
     private void BuildConnectionPanel()
     {
-        connectionPanel = CreatePanel("ConnectionPanel", mainCanvas.transform, new Vector2(540f, 520f), new Color(0.08f, 0.10f, 0.14f, 0.92f));
-        var layout = AddVerticalLayout(connectionPanel, 12, new RectOffset(28, 28, 24, 24));
-        layout.childAlignment = TextAnchor.UpperCenter;
+        connectionPanel = CreatePanel("ConnectionPanel", mainCanvas.transform, new Vector2(780f, 780f), new Color(0.08f, 0.10f, 0.14f, 0.92f));
+        var layout = AddVerticalLayout(connectionPanel, 16, new RectOffset(44, 44, 36, 36));
+        layout.childAlignment = TextAnchor.MiddleCenter;
 
-        CreateText("Title", connectionPanel.transform, "STASH & DASH", 32, FontStyles.Bold, TextAlignmentOptions.Center, new Color(1f, 0.84f, 0.2f), 44f);
-        CreateText("Subtitle", connectionPanel.transform, "3D Low-Poly Party Multiplayer", 15, FontStyles.Normal, TextAlignmentOptions.Center, new Color(0.75f, 0.80f, 0.88f), 24f);
+        CreateText("Title", connectionPanel.transform, "STASH & DASH", 50, FontStyles.Bold, TextAlignmentOptions.Center, new Color(1f, 0.84f, 0.2f), 68f);
+        CreateText("Subtitle", connectionPanel.transform, "3D Low-Poly Party Multiplayer", 20, FontStyles.Normal, TextAlignmentOptions.Center, new Color(0.75f, 0.80f, 0.88f), 34f);
 
-        CreateText("LanHeader", connectionPanel.transform, "--- MODE LAN ---", 16, FontStyles.Bold, TextAlignmentOptions.Center, new Color(0.50f, 0.85f, 1f), 26f);
-        lanHostButton = CreateButton("BtnLanHost", connectionPanel.transform, "Mulai Host (LAN)", new Color(0.18f, 0.55f, 0.85f), 40f);
+        CreateText("LanHeader", connectionPanel.transform, "--- MODE LAN ---", 22, FontStyles.Bold, TextAlignmentOptions.Center, new Color(0.50f, 0.85f, 1f), 40f);
+        lanHostButton = CreateButton("BtnLanHost", connectionPanel.transform, "Mulai Host (LAN)", new Color(0.18f, 0.55f, 0.85f), 54f);
         lanHostButton.onClick.AddListener(OnClickLanHost);
 
-        var lanRow = CreateHorizontalGroup("LanJoinRow", connectionPanel.transform, 10f, 40f);
-        ipInputField = CreateInputField("InputLanIP", lanRow.transform, "IP Host (127.0.0.1)", "127.0.0.1", 230f, 40f);
-        lanClientButton = CreateButton("BtnLanClient", lanRow.transform, "Gabung sebagai Client (LAN)", new Color(0.24f, 0.65f, 0.38f), 40f);
+        var lanRow = CreateHorizontalGroup("LanJoinRow", connectionPanel.transform, 14f, 54f);
+        ipInputField = CreateInputField("InputLanIP", lanRow.transform, "IP Host (127.0.0.1)", "127.0.0.1", 280f, 54f);
+        lanClientButton = CreateButton("BtnLanClient", lanRow.transform, "Gabung sebagai Client (LAN)", new Color(0.24f, 0.65f, 0.38f), 54f);
         lanClientButton.onClick.AddListener(OnClickLanClient);
 
-        CreateText("OnlineHeader", connectionPanel.transform, "--- MODE ONLINE (RELAY) ---", 16, FontStyles.Bold, TextAlignmentOptions.Center, new Color(1f, 0.78f, 0.35f), 26f);
-        onlineStatusText = CreateText("OnlineStatus", connectionPanel.transform, "Menghubungkan ke layanan...", 14, FontStyles.Italic, TextAlignmentOptions.Center, Color.white, 22f);
+        CreateText("OnlineHeader", connectionPanel.transform, "--- MODE ONLINE (RELAY) ---", 22, FontStyles.Bold, TextAlignmentOptions.Center, new Color(1f, 0.78f, 0.35f), 40f);
+        onlineStatusText = CreateText("OnlineStatus", connectionPanel.transform, "Menghubungkan ke layanan...", 18, FontStyles.Italic, TextAlignmentOptions.Center, Color.white, 32f);
 
-        onlineCreateButton = CreateButton("BtnOnlineCreate", connectionPanel.transform, "Buat Room Online (Host)", new Color(0.85f, 0.52f, 0.14f), 40f);
+        onlineCreateButton = CreateButton("BtnOnlineCreate", connectionPanel.transform, "Buat Room Online (Host)", new Color(0.85f, 0.52f, 0.14f), 54f);
         onlineCreateButton.onClick.AddListener(OnClickOnlineCreate);
 
-        var onlineRow = CreateHorizontalGroup("OnlineJoinRow", connectionPanel.transform, 10f, 40f);
-        joinCodeInputField = CreateInputField("InputJoinCode", onlineRow.transform, "Kode 6 Huruf", "", 180f, 40f);
+        var onlineRow = CreateHorizontalGroup("OnlineJoinRow", connectionPanel.transform, 14f, 54f);
+        joinCodeInputField = CreateInputField("InputJoinCode", onlineRow.transform, "Kode 6 Huruf", "", 240f, 54f);
         joinCodeInputField.characterLimit = 6;
         joinCodeInputField.onValueChanged.AddListener(val =>
         {
             string upper = val.ToUpperInvariant();
             if (upper != val) joinCodeInputField.text = upper;
         });
-        onlineJoinButton = CreateButton("BtnOnlineJoin", onlineRow.transform, "Gabung Room Online", new Color(0.55f, 0.35f, 0.85f), 40f);
+        onlineJoinButton = CreateButton("BtnOnlineJoin", onlineRow.transform, "Gabung Room Online", new Color(0.55f, 0.35f, 0.85f), 54f);
         onlineJoinButton.onClick.AddListener(OnClickOnlineJoin);
 
-        connectionMessageText = CreateText("ConnectionMsg", connectionPanel.transform, "", 14, FontStyles.Normal, TextAlignmentOptions.Center, new Color(1f, 0.45f, 0.45f), 32f);
+        connectionMessageText = CreateText("ConnectionMsg", connectionPanel.transform, "", 18, FontStyles.Normal, TextAlignmentOptions.Center, new Color(1f, 0.45f, 0.45f), 50f);
     }
 
     private void BuildLobbyPanel()
     {
-        lobbyPanel = CreatePanel("LobbyPanel", mainCanvas.transform, new Vector2(560f, 450f), new Color(0.08f, 0.10f, 0.14f, 0.92f));
-        AddVerticalLayout(lobbyPanel, 12, new RectOffset(28, 28, 24, 24));
+        lobbyPanel = CreatePanel("LobbyPanel", mainCanvas.transform, new Vector2(820f, 600f), new Color(0.08f, 0.10f, 0.14f, 0.92f));
+        var layout = AddVerticalLayout(lobbyPanel, 12, new RectOffset(40, 40, 32, 32));
+        layout.childAlignment = TextAnchor.MiddleCenter;
 
-        CreateText("LobbyTitle", lobbyPanel.transform, "LOBI PERTANDINGAN", 26, FontStyles.Bold, TextAlignmentOptions.Center, Color.white, 36f);
+        CreateText("LobbyTitle", lobbyPanel.transform, "LOBI PERTANDINGAN", 36, FontStyles.Bold, TextAlignmentOptions.Center, Color.white, 48f);
 
-        var infoRow = CreateHorizontalGroup("RoomInfoRow", lobbyPanel.transform, 10f, 36f);
-        lobbyRoomInfoText = CreateText("RoomInfoText", infoRow.transform, "Mode: ...", 16, FontStyles.Bold, TextAlignmentOptions.Center, Color.white, 36f);
-        copyCodeButton = CreateButton("BtnCopyCode", infoRow.transform, "Copy", new Color(0.25f, 0.55f, 0.85f), 36f, 80f);
+        var infoRow = CreateHorizontalGroup("RoomInfoRow", lobbyPanel.transform, 12f, 48f);
+        lobbyRoomInfoText = CreateText("RoomInfoText", infoRow.transform, "Mode: ...", 22, FontStyles.Bold, TextAlignmentOptions.Center, Color.white, 48f);
+        lobbyRoomInfoText.enableAutoSizing = true;
+        lobbyRoomInfoText.fontSizeMin = 16f;
+        lobbyRoomInfoText.fontSizeMax = 22f;
+        copyCodeButton = CreateButton("BtnCopyCode", infoRow.transform, "Copy", new Color(0.25f, 0.55f, 0.85f), 48f, 110f);
         copyCodeButton.onClick.AddListener(OnClickCopyCode);
 
-        copyFeedbackText = CreateText("CopyFeedback", lobbyPanel.transform, "", 13, FontStyles.Italic, TextAlignmentOptions.Center, new Color(0.4f, 1f, 0.6f), 18f);
+        copyFeedbackText = CreateText("CopyFeedback", lobbyPanel.transform, "", 18, FontStyles.Italic, TextAlignmentOptions.Center, new Color(0.4f, 1f, 0.6f), 24f);
+        copyFeedbackText.gameObject.SetActive(false);
 
         for (int i = 0; i < 4; i++)
         {
-            var slotRow = CreateHorizontalGroup($"SlotRow_{i}", lobbyPanel.transform, 10f, 34f);
+            var slotRow = CreateHorizontalGroup($"SlotRow_{i}", lobbyPanel.transform, 14f, 46f);
             var badgeGo = new GameObject($"Badge_{i}");
             badgeGo.transform.SetParent(slotRow.transform, false);
             var badgeImg = badgeGo.AddComponent<Image>();
             badgeImg.sprite = whiteSprite;
             badgeImg.color = TeamColors[i];
             var badgeLe = badgeGo.AddComponent<LayoutElement>();
-            badgeLe.preferredWidth = 24f;
-            badgeLe.preferredHeight = 24f;
+            badgeLe.preferredWidth = 30f;
+            badgeLe.preferredHeight = 30f;
             lobbySlotBadges[i] = badgeImg;
 
-            lobbySlotTexts[i] = CreateText($"SlotText_{i}", slotRow.transform, $"Slot {i + 1}: Kosong", 16, FontStyles.Normal, TextAlignmentOptions.Left, Color.white, 34f);
+            lobbySlotTexts[i] = CreateText($"SlotText_{i}", slotRow.transform, $"Slot {i + 1}: Kosong", 22, FontStyles.Normal, TextAlignmentOptions.Left, Color.white, 46f);
+            lobbySlotTexts[i].enableAutoSizing = true;
+            lobbySlotTexts[i].fontSizeMin = 16f;
+            lobbySlotTexts[i].fontSizeMax = 22f;
         }
 
-        lobbyStatusText = CreateText("LobbyStatus", lobbyPanel.transform, "", 14, FontStyles.Normal, TextAlignmentOptions.Center, new Color(0.8f, 0.85f, 0.9f), 24f);
+        lobbyStatusText = CreateText("LobbyStatus", lobbyPanel.transform, "", 18, FontStyles.Normal, TextAlignmentOptions.Center, new Color(0.8f, 0.85f, 0.9f), 32f);
 
-        var btnRow = CreateHorizontalGroup("LobbyBtnRow", lobbyPanel.transform, 12f, 44f);
-        startMatchButton = CreateButton("BtnStartMatch", btnRow.transform, "Mulai Pertandingan", new Color(0.20f, 0.72f, 0.36f), 44f);
+        var btnRow = CreateHorizontalGroup("LobbyBtnRow", lobbyPanel.transform, 16f, 52f);
+        startMatchButton = CreateButton("BtnStartMatch", btnRow.transform, "Mulai Pertandingan", new Color(0.20f, 0.72f, 0.36f), 52f);
         startMatchButton.onClick.AddListener(OnClickStartMatch);
-        lobbyLeaveButton = CreateButton("BtnLobbyLeave", btnRow.transform, "Keluar", new Color(0.78f, 0.24f, 0.24f), 44f, 140f);
+        lobbyLeaveButton = CreateButton("BtnLobbyLeave", btnRow.transform, "Keluar", new Color(0.78f, 0.24f, 0.24f), 52f, 200f);
         lobbyLeaveButton.onClick.AddListener(OnClickLeave);
     }
 
@@ -613,51 +628,63 @@ public class StashUIManager : MonoBehaviour
 
         // Timer di atas tengah
         var timerBg = CreateAnchoredBox("TimerBox", gameplayHudPanel.transform,
-            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -45f), new Vector2(180f, 64f),
+            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -55f), new Vector2(240f, 80f),
             new Color(0.08f, 0.10f, 0.14f, 0.82f));
-        timerText = CreateText("TimerText", timerBg.transform, "01:00", 38, FontStyles.Bold, TextAlignmentOptions.Center, Color.white, 64f);
+        timerText = CreateText("TimerText", timerBg.transform, "01:00", 48, FontStyles.Bold, TextAlignmentOptions.Center, Color.white, 80f);
         StretchFull(timerText.rectTransform);
 
         // Banner Golden Item di bawah timer
-        goldenAlertText = CreateText("GoldenAlert", gameplayHudPanel.transform, "", 22, FontStyles.Bold, TextAlignmentOptions.Center, new Color(1f, 0.85f, 0.2f), 36f);
+        goldenAlertText = CreateText("GoldenAlert", gameplayHudPanel.transform, "", 28, FontStyles.Bold, TextAlignmentOptions.Center, new Color(1f, 0.85f, 0.2f), 48f);
         var gRt = goldenAlertText.rectTransform;
         gRt.anchorMin = new Vector2(0.5f, 1f);
         gRt.anchorMax = new Vector2(0.5f, 1f);
-        gRt.anchoredPosition = new Vector2(0f, -100f);
-        gRt.sizeDelta = new Vector2(700f, 36f);
+        gRt.anchoredPosition = new Vector2(0f, -125f);
+        gRt.sizeDelta = new Vector2(900f, 48f);
         goldenAlertText.gameObject.SetActive(false);
 
         // Daftar skor pemain di kiri atas
         var scoreBox = CreateAnchoredBox("ScoreBoard", gameplayHudPanel.transform,
-            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(155f, -95f), new Vector2(280f, 160f),
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(215f, -120f), new Vector2(390f, 200f),
             new Color(0.08f, 0.10f, 0.14f, 0.78f));
-        AddVerticalLayout(scoreBox, 6, new RectOffset(12, 12, 10, 10));
+        AddVerticalLayout(scoreBox, 8, new RectOffset(16, 16, 14, 14));
 
         for (int i = 0; i < 4; i++)
         {
-            var row = CreateHorizontalGroup($"HudScoreRow_{i}", scoreBox.transform, 8f, 28f);
+            var row = CreateHorizontalGroup($"HudScoreRow_{i}", scoreBox.transform, 10f, 36f);
             var badgeGo = new GameObject($"HudBadge_{i}");
             badgeGo.transform.SetParent(row.transform, false);
             var badgeImg = badgeGo.AddComponent<Image>();
             badgeImg.sprite = whiteSprite;
             badgeImg.color = TeamColors[i];
             var le = badgeGo.AddComponent<LayoutElement>();
-            le.preferredWidth = 16f;
-            le.preferredHeight = 16f;
+            le.preferredWidth = 20f;
+            le.preferredHeight = 20f;
             hudScoreBadges[i] = badgeImg;
 
-            hudScoreTexts[i] = CreateText($"HudScoreText_{i}", row.transform, "", 16, FontStyles.Normal, TextAlignmentOptions.Left, Color.white, 28f);
+            hudScoreTexts[i] = CreateText($"HudScoreText_{i}", row.transform, "", 20, FontStyles.Normal, TextAlignmentOptions.Left, Color.white, 36f);
+            hudScoreTexts[i].enableAutoSizing = true;
+            hudScoreTexts[i].fontSizeMin = 15f;
+            hudScoreTexts[i].fontSizeMax = 20f;
         }
 
         // Panel Status Bawah Tengah (Tas & Dash Cooldown)
         var bottomBox = CreateAnchoredBox("BottomStatus", gameplayHudPanel.transform,
-            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 55f), new Vector2(420f, 84f),
+            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(560f, 108f),
             new Color(0.08f, 0.10f, 0.14f, 0.85f));
-        AddVerticalLayout(bottomBox, 6, new RectOffset(16, 16, 8, 8));
+        AddVerticalLayout(bottomBox, 10, new RectOffset(20, 20, 12, 12));
 
-        var topInfo = CreateHorizontalGroup("BagAndStateRow", bottomBox.transform, 8f, 26f);
-        bagCountText = CreateText("BagCountText", topInfo.transform, "Tas: 0/3", 18, FontStyles.Bold, TextAlignmentOptions.Left, Color.white, 26f);
-        playerStateText = CreateText("PlayerStateText", topInfo.transform, "", 16, FontStyles.Bold, TextAlignmentOptions.Right, Color.white, 26f);
+        var topInfo = CreateHorizontalGroup("BagAndStateRow", bottomBox.transform, 10f, 34f);
+        bagCountText = CreateText("BagCountText", topInfo.transform, "Tas: 0/3", 20, FontStyles.Bold, TextAlignmentOptions.Left, Color.white, 34f);
+        bagCountText.enableAutoSizing = true;
+        bagCountText.fontSizeMin = 16f;
+        bagCountText.fontSizeMax = 20f;
+        bagCountText.GetComponent<LayoutElement>().flexibleWidth = 1.4f;
+
+        playerStateText = CreateText("PlayerStateText", topInfo.transform, "", 18, FontStyles.Bold, TextAlignmentOptions.Right, Color.white, 34f);
+        playerStateText.enableAutoSizing = true;
+        playerStateText.fontSizeMin = 14f;
+        playerStateText.fontSizeMax = 18f;
+        playerStateText.GetComponent<LayoutElement>().flexibleWidth = 0.8f;
 
         // Bar Dash Cooldown
         var dashBg = new GameObject("DashBarBg");
@@ -666,7 +693,7 @@ public class StashUIManager : MonoBehaviour
         dashBgImg.sprite = whiteSprite;
         dashBgImg.color = new Color(0.20f, 0.22f, 0.28f, 1f);
         var dashBgLe = dashBg.AddComponent<LayoutElement>();
-        dashBgLe.preferredHeight = 26f;
+        dashBgLe.preferredHeight = 36f;
 
         var dashFillGo = new GameObject("DashBarFill");
         dashFillGo.transform.SetParent(dashBg.transform, false);
@@ -678,23 +705,31 @@ public class StashUIManager : MonoBehaviour
         dashFillImage.color = new Color(0.25f, 0.85f, 0.45f);
         StretchFull(dashFillImage.rectTransform);
 
-        dashLabelText = CreateText("DashLabel", dashBg.transform, "DASH SIAP [Space / Shift]", 14, FontStyles.Bold, TextAlignmentOptions.Center, Color.white, 26f);
-        StretchFull(dashLabelText.rectTransform);
+        dashLabelText = CreateText("DashLabel", dashBg.transform, "DASH SIAP [Space / Shift]", 18, FontStyles.Bold, TextAlignmentOptions.Center, Color.white, 36f);
+        StretchFull(dashLabelText.rectTransform, 10f, 2f);
     }
 
     private void BuildResultPanel()
     {
-        resultPanel = CreatePanel("ResultPanel", mainCanvas.transform, new Vector2(500f, 380f), new Color(0.08f, 0.10f, 0.14f, 0.94f));
-        AddVerticalLayout(resultPanel, 14, new RectOffset(28, 28, 24, 24));
+        resultPanel = CreatePanel("ResultPanel", mainCanvas.transform, new Vector2(720f, 520f), new Color(0.08f, 0.10f, 0.14f, 0.94f));
+        var layout = AddVerticalLayout(resultPanel, 16, new RectOffset(40, 40, 36, 36));
+        layout.childAlignment = TextAnchor.MiddleCenter;
 
-        CreateText("ResultTitle", resultPanel.transform, "PERTANDINGAN SELESAI", 26, FontStyles.Bold, TextAlignmentOptions.Center, Color.white, 36f);
-        resultHeadlineText = CreateText("ResultHeadline", resultPanel.transform, "", 24, FontStyles.Bold, TextAlignmentOptions.Center, Color.white, 34f);
-        resultRankingText = CreateText("ResultRanking", resultPanel.transform, "", 18, FontStyles.Normal, TextAlignmentOptions.Center, new Color(0.90f, 0.92f, 0.96f), 140f);
+        CreateText("ResultTitle", resultPanel.transform, "PERTANDINGAN SELESAI", 36, FontStyles.Bold, TextAlignmentOptions.Center, Color.white, 48f);
+        resultHeadlineText = CreateText("ResultHeadline", resultPanel.transform, "", 32, FontStyles.Bold, TextAlignmentOptions.Center, Color.white, 44f);
+        resultHeadlineText.enableAutoSizing = true;
+        resultHeadlineText.fontSizeMin = 22f;
+        resultHeadlineText.fontSizeMax = 32f;
 
-        var btnRow = CreateHorizontalGroup("ResultBtnRow", resultPanel.transform, 12f, 44f);
-        playAgainButton = CreateButton("BtnPlayAgain", btnRow.transform, "Main Lagi", new Color(0.20f, 0.72f, 0.36f), 44f);
+        resultRankingText = CreateText("ResultRanking", resultPanel.transform, "", 24, FontStyles.Normal, TextAlignmentOptions.Center, new Color(0.90f, 0.92f, 0.96f), 210f);
+        resultRankingText.enableAutoSizing = true;
+        resultRankingText.fontSizeMin = 16f;
+        resultRankingText.fontSizeMax = 24f;
+
+        var btnRow = CreateHorizontalGroup("ResultBtnRow", resultPanel.transform, 16f, 54f);
+        playAgainButton = CreateButton("BtnPlayAgain", btnRow.transform, "Main Lagi", new Color(0.20f, 0.72f, 0.36f), 54f);
         playAgainButton.onClick.AddListener(OnClickStartMatch);
-        resultLeaveButton = CreateButton("BtnResultLeave", btnRow.transform, "Keluar", new Color(0.78f, 0.24f, 0.24f), 44f, 140f);
+        resultLeaveButton = CreateButton("BtnResultLeave", btnRow.transform, "Keluar", new Color(0.78f, 0.24f, 0.24f), 54f, 200f);
         resultLeaveButton.onClick.AddListener(OnClickLeave);
     }
 
@@ -734,7 +769,7 @@ public class StashUIManager : MonoBehaviour
         vlg.spacing = spacing;
         vlg.padding = padding;
         vlg.childControlWidth = true;
-        vlg.childControlHeight = false;
+        vlg.childControlHeight = true;
         vlg.childForceExpandWidth = true;
         vlg.childForceExpandHeight = false;
         return vlg;
@@ -794,9 +829,17 @@ public class StashUIManager : MonoBehaviour
             le.preferredWidth = preferredWidth;
             le.flexibleWidth = 0f;
         }
+        else
+        {
+            le.flexibleWidth = 1f;
+        }
 
-        var tmp = CreateText("Label", go.transform, label, 16, FontStyles.Bold, TextAlignmentOptions.Center, Color.white, height);
-        StretchFull(tmp.rectTransform);
+        var tmp = CreateText("Label", go.transform, label, 20, FontStyles.Bold, TextAlignmentOptions.Center, Color.white, height);
+        tmp.enableAutoSizing = true;
+        tmp.fontSizeMin = 16f;
+        tmp.fontSizeMax = 22f;
+        tmp.margin = new Vector4(8f, 2f, 8f, 2f);
+        StretchFull(tmp.rectTransform, 10f, 4f);
         return btn;
     }
 
@@ -816,14 +859,14 @@ public class StashUIManager : MonoBehaviour
         var textArea = new GameObject("TextArea");
         textArea.transform.SetParent(go.transform, false);
         var taRt = textArea.AddComponent<RectTransform>();
-        StretchFull(taRt, 10f, 4f);
+        StretchFull(taRt, 14f, 6f);
         textArea.AddComponent<RectMask2D>();
 
         var placeholder = new GameObject("Placeholder");
         placeholder.transform.SetParent(textArea.transform, false);
         var phTmp = placeholder.AddComponent<TextMeshProUGUI>();
         phTmp.text = placeholderText;
-        phTmp.fontSize = 15;
+        phTmp.fontSize = 18;
         phTmp.fontStyle = FontStyles.Italic;
         phTmp.color = new Color(0.55f, 0.60f, 0.68f);
         phTmp.alignment = TextAlignmentOptions.MidlineLeft;
@@ -832,7 +875,7 @@ public class StashUIManager : MonoBehaviour
         var textObj = new GameObject("Text");
         textObj.transform.SetParent(textArea.transform, false);
         var txtTmp = textObj.AddComponent<TextMeshProUGUI>();
-        txtTmp.fontSize = 16;
+        txtTmp.fontSize = 20;
         txtTmp.color = Color.white;
         txtTmp.alignment = TextAlignmentOptions.MidlineLeft;
         StretchFull(txtTmp.rectTransform);
