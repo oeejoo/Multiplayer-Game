@@ -1,4 +1,5 @@
 using System;
+using Unity.Netcode;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
 using Unity.Services.Multiplayer;
@@ -36,6 +37,7 @@ public class OnlineSessionLab : MonoBehaviour
     // Host: membuat room. SDK otomatis memulai Host lewat Relay.
     public async void CreateRoom()
     {
+        PrepareNewSession();
         if (!Ready || Busy || session != null) return;
         Busy = true;
         Status = "Membuat room...";
@@ -59,6 +61,7 @@ public class OnlineSessionLab : MonoBehaviour
     // Client: bergabung memakai kode room. SDK otomatis memulai Client.
     public async void JoinRoom(string code)
     {
+        PrepareNewSession();
         if (!Ready || Busy || session != null) return;
         if (string.IsNullOrWhiteSpace(code))
         {
@@ -84,11 +87,25 @@ public class OnlineSessionLab : MonoBehaviour
 
     public async void Leave()
     {
+        PrepareNewSession();
         if (session == null) return;
         try { await session.LeaveAsync(); }
         catch (Exception e) { Debug.LogException(e); }
         session = null;
         JoinCode = "";
         Status = "Online siap";
+    }
+
+    public static void PrepareNewSession()
+    {
+        var nm = NetworkManager.Singleton;
+        if (nm != null && nm.IsListening)
+        {
+            nm.Shutdown();
+        }
+        if (StashGameManager.Instance != null)
+        {
+            StashGameManager.Instance.ServerResetSession();
+        }
     }
 }

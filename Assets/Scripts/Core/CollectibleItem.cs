@@ -29,6 +29,6 @@ public class CollectibleItem : NetworkBehaviour
     {
         var manager = StashGameManager.Instance;
         if (manager != null) manager.UnregisterCollectible(this);
-        if (IsSpawned) NetworkObject.Despawn(false);
+        if (IsSpawned) NetworkObject.Despawn(true);
     }
 }

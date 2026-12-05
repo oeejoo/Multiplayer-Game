@@ -6,6 +6,8 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 public static class StashAssetGenerator
@@ -14,7 +16,19 @@ public static class StashAssetGenerator
     private const string MatDir = RootDir + "/Materials";
     private const string MeshDir = RootDir + "/Meshes";
     private const string PrefabDir = RootDir + "/Prefabs";
+    private const string SettingsDir = "Assets/Settings";
+    private const string VolumeProfilePath = SettingsDir + "/StashGlobalVolumeProfile.asset";
+    private const string AudioDir = "Assets/Audio";
     private const string NetworkPrefabsPath = "Assets/DefaultNetworkPrefabs.asset";
+    private const float DropZoneEmissionIntensity = 2.4f;
+
+    private static readonly string[] DropZoneMaterialNames =
+    {
+        "DropZone_Red",
+        "DropZone_Blue",
+        "DropZone_Green",
+        "DropZone_Yellow"
+    };
 
     private static readonly Color[] TeamColors =
     {
@@ -50,9 +64,16 @@ public static class StashAssetGenerator
         Material invulnMat = CreateLitMaterial("Mat_InvulnerableRing", new Color(0.45f, 0.92f, 1.00f), 0.2f, 0.8f, new Color(0.25f, 0.75f, 0.95f));
 
         Material[] teamMats = new Material[4];
+        Material[] dropZoneMats = new Material[4];
         for (int i = 0; i < 4; i++)
         {
             teamMats[i] = CreateLitMaterial($"Mat_Team_{i}", TeamColors[i], 0.15f, 0.55f);
+            Color hdrEmission = new Color(
+                TeamColors[i].r * DropZoneEmissionIntensity,
+                TeamColors[i].g * DropZoneEmissionIntensity,
+                TeamColors[i].b * DropZoneEmissionIntensity,
+                1f);
+            dropZoneMats[i] = CreateLitMaterial(DropZoneMaterialNames[i], TeamColors[i], 0.15f, 0.55f, hdrEmission);
         }
 
         Mesh goldenMesh = CreateAndSaveGoldenMesh();
@@ -63,7 +84,7 @@ public static class StashAssetGenerator
         GameObject playerPrefab = BuildPlayerPrefab(teamMats[0], visorMat, backpackMat, regularItemMat, goldenMesh, goldenMat, stunMat, invulnMat);
 
         RegisterNetworkPrefabs(playerPrefab, collectiblePrefab, goldenPrefab, dropZonePrefab);
-        SetupActiveScene(floorMat, centerPadMat, wallMat, pillarMat, teamMats, playerPrefab, collectiblePrefab, goldenPrefab, dropZonePrefab);
+        SetupActiveScene(floorMat, centerPadMat, wallMat, pillarMat, dropZoneMats, playerPrefab, collectiblePrefab, goldenPrefab, dropZonePrefab);
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
@@ -82,6 +103,7 @@ public static class StashAssetGenerator
     private static void EnsureDirectories()
     {
         EnsureFolder("Assets", "Generated");
+        EnsureFolder("Assets", "Settings");
         EnsureFolder(RootDir, "Materials");
         EnsureFolder(RootDir, "Meshes");
         EnsureFolder(RootDir, "Prefabs");
@@ -401,7 +423,7 @@ public static class StashAssetGenerator
         Material centerPadMat,
         Material wallMat,
         Material pillarMat,
-        Material[] teamMats,
+        Material[] dropZoneMats,
         GameObject playerPrefab,
         GameObject collectiblePrefab,
         GameObject goldenPrefab,
@@ -421,6 +443,13 @@ public static class StashAssetGenerator
         cam.fieldOfView = 50f;
         cam.backgroundColor = new Color(0.11f, 0.13f, 0.17f);
         cam.clearFlags = CameraClearFlags.SolidColor;
+
+        var urpCamData = cam.GetComponent<UniversalAdditionalCameraData>();
+        if (urpCamData == null) urpCamData = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
+        urpCamData.renderPostProcessing = true;
+        EditorUtility.SetDirty(urpCamData);
+
+        SetupGlobalVolumeBloom();
 
         // Pencahayaan
         if (Object.FindFirstObjectByType<Light>() == null)
@@ -482,7 +511,7 @@ public static class StashAssetGenerator
             if (pad != null)
             {
                 var mr = pad.GetComponent<MeshRenderer>();
-                if (mr != null) mr.sharedMaterial = teamMats[i];
+                if (mr != null) mr.sharedMaterial = dropZoneMats[i];
             }
         }
 
@@ -529,12 +558,15 @@ public static class StashAssetGenerator
         gm.goldenItemPrefab = goldenPrefab;
         EditorUtility.SetDirty(gm);
 
-        // StashAudioManager
-        if (Object.FindFirstObjectByType<StashAudioManager>() == null)
+        // StashAudioManager + child BGMSource
+        var audioManager = Object.FindFirstObjectByType<StashAudioManager>();
+        if (audioManager == null)
         {
             var audioGo = new GameObject("StashAudioManager");
-            audioGo.AddComponent<StashAudioManager>();
+            audioManager = audioGo.AddComponent<StashAudioManager>();
         }
+
+        SetupAudioManagerBgm(audioManager);
 
         // StashUIManager
         if (Object.FindFirstObjectByType<StashUIManager>() == null)
@@ -552,6 +584,103 @@ public static class StashAssetGenerator
         }
 
         EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+    }
+
+    private static void SetupGlobalVolumeBloom()
+    {
+        VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfilePath);
+        if (profile == null)
+        {
+            profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, VolumeProfilePath);
+        }
+
+        if (!profile.TryGet<Bloom>(out var bloom))
+        {
+            bloom = profile.Add<Bloom>(true);
+            bloom.name = "Bloom";
+            if (AssetDatabase.Contains(profile) && !AssetDatabase.Contains(bloom))
+                AssetDatabase.AddObjectToAsset(bloom, profile);
+        }
+
+        bloom.active = true;
+        bloom.threshold.Override(0.9f);
+        bloom.intensity.Override(0.4f);
+        bloom.scatter.Override(0.65f);
+        EditorUtility.SetDirty(bloom);
+        EditorUtility.SetDirty(profile);
+
+        Volume volume = Object.FindFirstObjectByType<Volume>();
+        if (volume == null)
+        {
+            var volGo = new GameObject("GlobalVolume");
+            volume = volGo.AddComponent<Volume>();
+        }
+        else
+        {
+            volume.gameObject.name = "GlobalVolume";
+        }
+
+        volume.isGlobal = true;
+        volume.sharedProfile = profile;
+        EditorUtility.SetDirty(volume);
+    }
+
+    private static void SetupAudioManagerBgm(StashAudioManager audioManager)
+    {
+        if (audioManager == null) return;
+
+        // Bersihkan GameObject BGMManager terpisah jika ada dari versi sebelumnya
+        var legacyBgm = GameObject.Find("BGMManager");
+        if (legacyBgm != null)
+            Object.DestroyImmediate(legacyBgm);
+
+        AudioClip bgmClip = FindFirstBgmClip();
+        if (bgmClip == null)
+            Debug.LogWarning($"[StashAssetGenerator] Tidak ditemukan file audio (.ogg/.wav) di {AudioDir}");
+
+        Transform bgmChild = audioManager.transform.Find("BGMSource");
+        GameObject bgmGo = bgmChild != null ? bgmChild.gameObject : new GameObject("BGMSource");
+        if (bgmChild == null)
+            bgmGo.transform.SetParent(audioManager.transform, false);
+
+        AudioSource bgmSource = bgmGo.GetComponent<AudioSource>();
+        if (bgmSource == null)
+            bgmSource = bgmGo.AddComponent<AudioSource>();
+
+        bgmSource.clip = bgmClip;
+        bgmSource.playOnAwake = true;
+        bgmSource.loop = true;
+        bgmSource.spatialBlend = 0f;
+        bgmSource.volume = audioManager.bgmVolume;
+        EditorUtility.SetDirty(bgmSource);
+
+        var so = new SerializedObject(audioManager);
+        var bgmProp = so.FindProperty("bgmSource");
+        if (bgmProp != null)
+        {
+            bgmProp.objectReferenceValue = bgmSource;
+            so.ApplyModifiedProperties();
+        }
+        EditorUtility.SetDirty(audioManager);
+    }
+
+    private static AudioClip FindFirstBgmClip()
+    {
+        if (!AssetDatabase.IsValidFolder(AudioDir)) return null;
+
+        string[] guids = AssetDatabase.FindAssets("t:AudioClip", new[] { AudioDir });
+        foreach (string guid in guids)
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (path.EndsWith(".ogg", System.StringComparison.OrdinalIgnoreCase) ||
+                path.EndsWith(".wav", System.StringComparison.OrdinalIgnoreCase))
+            {
+                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                if (clip != null) return clip;
+            }
+        }
+        return null;
     }
 
     private static GameObject CreatePrimitiveChild(

@@ -29,6 +29,7 @@ public class StashUIManager : MonoBehaviour
     private Sprite whiteSprite;
 
     // Panels
+    private GameObject mainMenuBackdrop;
     private GameObject connectionPanel;
     private GameObject lobbyPanel;
     private GameObject gameplayHudPanel;
@@ -70,10 +71,15 @@ public class StashUIManager : MonoBehaviour
     private Button playAgainButton;
     private Button resultLeaveButton;
 
+    // Persistent BGM Mute button
+    private Button bgmMuteButton;
+    private TMP_Text bgmMuteButtonText;
+
     private string statusMessage = "";
     private float copyFeedbackTimer;
     private float goldenAlertTimer;
     private StashGameManager boundGameManager;
+    private NetworkManager boundNetworkManager;
 
     private void Awake()
     {
@@ -92,12 +98,14 @@ public class StashUIManager : MonoBehaviour
     private void Start()
     {
         onlineSession = FindFirstObjectByType<OnlineSessionLab>();
+        BindNetworkManagerIfReady();
         RefreshVisibility();
     }
 
     private void OnDestroy()
     {
         UnbindGameManager();
+        UnbindNetworkManager();
         if (Instance == this) Instance = null;
     }
 
@@ -106,6 +114,7 @@ public class StashUIManager : MonoBehaviour
         if (onlineSession == null)
             onlineSession = FindFirstObjectByType<OnlineSessionLab>();
 
+        BindNetworkManagerIfReady();
         BindGameManagerIfReady();
 
         if (copyFeedbackTimer > 0f)
@@ -169,17 +178,82 @@ public class StashUIManager : MonoBehaviour
         }
     }
 
+    private void BindNetworkManagerIfReady()
+    {
+        var nm = NetworkManager.Singleton;
+        if (nm == boundNetworkManager) return;
+
+        UnbindNetworkManager();
+        boundNetworkManager = nm;
+        if (boundNetworkManager != null)
+        {
+            boundNetworkManager.OnClientDisconnectCallback += HandleClientDisconnected;
+            boundNetworkManager.OnClientStopped += HandleClientStopped;
+            boundNetworkManager.OnServerStopped += HandleServerStopped;
+        }
+    }
+
+    private void UnbindNetworkManager()
+    {
+        if (boundNetworkManager != null)
+        {
+            boundNetworkManager.OnClientDisconnectCallback -= HandleClientDisconnected;
+            boundNetworkManager.OnClientStopped -= HandleClientStopped;
+            boundNetworkManager.OnServerStopped -= HandleServerStopped;
+            boundNetworkManager = null;
+        }
+    }
+
+    private void HandleClientDisconnected(ulong clientId)
+    {
+        var nm = boundNetworkManager != null ? boundNetworkManager : NetworkManager.Singleton;
+        if (nm == null || clientId == nm.LocalClientId || !nm.IsListening)
+        {
+            HideSessionPanels();
+            RefreshVisibility();
+        }
+    }
+
+    private void HandleClientStopped(bool isHost)
+    {
+        HideSessionPanels();
+        RefreshVisibility();
+    }
+
+    private void HandleServerStopped(bool isHost)
+    {
+        HideSessionPanels();
+        RefreshVisibility();
+    }
+
+    private void HideSessionPanels()
+    {
+        if (resultPanel != null) resultPanel.SetActive(false);
+        if (gameplayHudPanel != null) gameplayHudPanel.SetActive(false);
+        if (lobbyPanel != null) lobbyPanel.SetActive(false);
+    }
+
     private void RefreshVisibility()
     {
         var nm = NetworkManager.Singleton;
         bool listening = nm != null && nm.IsListening;
         var gm = StashGameManager.Instance;
-        GameState state = gm != null ? gm.State.Value : GameState.Waiting;
+        bool hasValidGameState = listening && gm != null;
+        GameState state = hasValidGameState ? gm.State.Value : GameState.Waiting;
 
+        if (mainMenuBackdrop != null) mainMenuBackdrop.SetActive(!listening);
         if (connectionPanel != null) connectionPanel.SetActive(!listening);
-        if (lobbyPanel != null) lobbyPanel.SetActive(listening && state == GameState.Waiting);
-        if (gameplayHudPanel != null) gameplayHudPanel.SetActive(listening && state == GameState.Running);
-        if (resultPanel != null) resultPanel.SetActive(listening && state == GameState.Finished);
+
+        if (!listening)
+        {
+            HideSessionPanels();
+            return;
+        }
+
+        bool isGameOver = hasValidGameState && state == GameState.Finished;
+        if (lobbyPanel != null) lobbyPanel.SetActive(state == GameState.Waiting);
+        if (gameplayHudPanel != null) gameplayHudPanel.SetActive(state == GameState.Running);
+        if (resultPanel != null) resultPanel.SetActive(isGameOver);
     }
 
     private void UpdateActivePanel()
@@ -406,36 +480,57 @@ public class StashUIManager : MonoBehaviour
     // Button Callbacks
     private void OnClickLanHost()
     {
+        HideSessionPanels();
+
         var nm = NetworkManager.Singleton;
-        if (nm == null) return;
+        if (nm == null)
+        {
+            RefreshVisibility();
+            return;
+        }
+        ConnectionRulesLab.ConfigureLanHost(7777);
         statusMessage = nm.StartHost() ? "Host LAN aktif" : "Host LAN gagal dimulai";
+        RefreshVisibility();
     }
 
     private void OnClickLanClient()
     {
-        var nm = NetworkManager.Singleton;
-        if (nm == null) return;
+        HideSessionPanels();
 
-        var transport = nm.GetComponent<UnityTransport>();
-        if (transport != null && ipInputField != null)
+        var nm = NetworkManager.Singleton;
+        if (nm == null)
         {
-            string ip = string.IsNullOrWhiteSpace(ipInputField.text) ? "127.0.0.1" : ipInputField.text.Trim();
-            transport.SetConnectionData(ip, transport.ConnectionData.Port);
+            RefreshVisibility();
+            return;
         }
 
+        string ip = ipInputField != null && !string.IsNullOrWhiteSpace(ipInputField.text)
+            ? ipInputField.text.Trim()
+            : "127.0.0.1";
+        ConnectionRulesLab.ConfigureLanClient(ip, 7777);
+
         statusMessage = nm.StartClient() ? "Menghubungkan ke Host LAN..." : "Client LAN gagal dimulai";
+        RefreshVisibility();
     }
 
     private void OnClickOnlineCreate()
     {
+        HideSessionPanels();
         if (onlineSession != null) onlineSession.CreateRoom();
+        RefreshVisibility();
     }
 
     private void OnClickOnlineJoin()
     {
-        if (onlineSession == null) return;
+        HideSessionPanels();
+        if (onlineSession == null)
+        {
+            RefreshVisibility();
+            return;
+        }
         string code = joinCodeInputField != null ? joinCodeInputField.text.Trim().ToUpperInvariant() : "";
         onlineSession.JoinRoom(code);
+        RefreshVisibility();
     }
 
     private void OnClickCopyCode()
@@ -460,12 +555,15 @@ public class StashUIManager : MonoBehaviour
 
     private void OnClickLeave()
     {
+        HideSessionPanels();
+
         if (onlineSession != null && onlineSession.InSession)
             onlineSession.Leave();
         else if (NetworkManager.Singleton != null)
             NetworkManager.Singleton.Shutdown();
 
         statusMessage = "Keluar dari sesi";
+        RefreshVisibility();
     }
 
     private static List<StashPlayerController> GetSortedPlayers()
@@ -529,11 +627,60 @@ public class StashUIManager : MonoBehaviour
         BuildLobbyPanel();
         BuildGameplayHud();
         BuildResultPanel();
+        BuildBgmMuteButton();
+        HideSessionPanels();
+    }
+
+    private void BuildMainMenuBackdrop()
+    {
+        mainMenuBackdrop = new GameObject("MainMenuBackdrop");
+        mainMenuBackdrop.transform.SetParent(mainCanvas.transform, false);
+        var rt = mainMenuBackdrop.AddComponent<RectTransform>();
+        StretchFull(rt);
+
+        var bgImg = mainMenuBackdrop.AddComponent<Image>();
+        bgImg.sprite = CreateGradientSprite(
+            new Color(0.06f, 0.08f, 0.16f, 1f),
+            new Color(0.10f, 0.10f, 0.22f, 1f),
+            new Color(0.14f, 0.09f, 0.22f, 1f));
+        bgImg.color = Color.white;
+        bgImg.raycastTarget = true;
+
+        // Aksen geometris / kartu low-poly party di tepi layar (tidak menghalangi panel tengah)
+        CreateDecorCard("DecorCard_TopLeft", mainMenuBackdrop.transform,
+            new Vector2(0f, 1f), new Vector2(180f, -150f), new Vector2(460f, 460f), 28f,
+            new Color(0.15f, 0.18f, 0.30f, 0.50f));
+        CreateDecorCard("DecorAccent_TopLeft", mainMenuBackdrop.transform,
+            new Vector2(0f, 1f), new Vector2(110f, -120f), new Vector2(220f, 220f), 45f,
+            new Color(TeamColors[1].r, TeamColors[1].g, TeamColors[1].b, 0.16f));
+
+        CreateDecorCard("DecorCard_BottomLeft", mainMenuBackdrop.transform,
+            new Vector2(0f, 0f), new Vector2(160f, 140f), new Vector2(380f, 380f), -22f,
+            new Color(0.14f, 0.16f, 0.28f, 0.45f));
+        CreateDecorCard("DecorAccent_BottomLeft", mainMenuBackdrop.transform,
+            new Vector2(0f, 0f), new Vector2(250f, 90f), new Vector2(160f, 160f), 18f,
+            new Color(TeamColors[2].r, TeamColors[2].g, TeamColors[2].b, 0.14f));
+
+        CreateDecorCard("DecorCard_TopRight", mainMenuBackdrop.transform,
+            new Vector2(1f, 1f), new Vector2(-170f, -140f), new Vector2(420f, 420f), -32f,
+            new Color(0.16f, 0.15f, 0.30f, 0.48f));
+        CreateDecorCard("DecorAccent_TopRight", mainMenuBackdrop.transform,
+            new Vector2(1f, 1f), new Vector2(-120f, -190f), new Vector2(190f, 190f), 15f,
+            new Color(TeamColors[3].r, TeamColors[3].g, TeamColors[3].b, 0.14f));
+
+        CreateDecorCard("DecorCard_BottomRight", mainMenuBackdrop.transform,
+            new Vector2(1f, 0f), new Vector2(-180f, 150f), new Vector2(460f, 460f), 24f,
+            new Color(0.15f, 0.14f, 0.28f, 0.50f));
+        CreateDecorCard("DecorAccent_BottomRight", mainMenuBackdrop.transform,
+            new Vector2(1f, 0f), new Vector2(-110f, 110f), new Vector2(210f, 210f), -45f,
+            new Color(TeamColors[0].r, TeamColors[0].g, TeamColors[0].b, 0.15f));
     }
 
     private void BuildConnectionPanel()
     {
-        connectionPanel = CreatePanel("ConnectionPanel", mainCanvas.transform, new Vector2(780f, 780f), new Color(0.08f, 0.10f, 0.14f, 0.92f));
+        BuildMainMenuBackdrop();
+
+        connectionPanel = CreatePanel("ConnectionPanel", mainCanvas.transform, new Vector2(780f, 780f), new Color(0.08f, 0.10f, 0.14f, 0.96f));
         var layout = AddVerticalLayout(connectionPanel, 16, new RectOffset(44, 44, 36, 36));
         layout.childAlignment = TextAnchor.MiddleCenter;
 
@@ -733,6 +880,64 @@ public class StashUIManager : MonoBehaviour
         resultLeaveButton.onClick.AddListener(OnClickLeave);
     }
 
+    private void BuildBgmMuteButton()
+    {
+        bgmMuteButton = CreateButton("BtnToggleBGM", mainCanvas.transform, "BGM: ON", new Color(0.16f, 0.22f, 0.30f, 0.90f), 40f, 148f);
+        var rt = bgmMuteButton.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(1f, 1f);
+        rt.anchorMax = new Vector2(1f, 1f);
+        rt.anchoredPosition = new Vector2(-96f, -38f);
+        rt.sizeDelta = new Vector2(148f, 40f);
+
+        bgmMuteButtonText = bgmMuteButton.GetComponentInChildren<TMP_Text>();
+        if (bgmMuteButtonText != null)
+            bgmMuteButtonText.fontSize = 18f;
+
+        bgmMuteButton.onClick.AddListener(OnClickToggleBgm);
+        RefreshBgmMuteButton();
+    }
+
+    private void OnClickToggleBgm()
+    {
+        var audioMgr = StashAudioManager.Instance ?? FindFirstObjectByType<StashAudioManager>();
+        if (audioMgr != null)
+        {
+            audioMgr.ToggleBgmMute();
+        }
+        else
+        {
+            var bgmGo = GameObject.Find("BGMManager");
+            var src = bgmGo != null ? bgmGo.GetComponent<AudioSource>() : null;
+            if (src != null) src.mute = !src.mute;
+        }
+        RefreshBgmMuteButton();
+    }
+
+    private void RefreshBgmMuteButton()
+    {
+        if (bgmMuteButton == null) return;
+
+        bool isMuted = false;
+        var audioMgr = StashAudioManager.Instance ?? FindFirstObjectByType<StashAudioManager>();
+        if (audioMgr != null)
+        {
+            isMuted = audioMgr.IsBgmMuted;
+        }
+        else
+        {
+            var bgmGo = GameObject.Find("BGMManager");
+            var src = bgmGo != null ? bgmGo.GetComponent<AudioSource>() : null;
+            if (src != null) isMuted = src.mute;
+        }
+
+        if (bgmMuteButtonText != null)
+            bgmMuteButtonText.text = isMuted ? "BGM: OFF" : "BGM: ON";
+
+        var img = bgmMuteButton.GetComponent<Image>();
+        if (img != null)
+            img.color = isMuted ? new Color(0.45f, 0.20f, 0.22f, 0.90f) : new Color(0.16f, 0.22f, 0.30f, 0.90f);
+    }
+
     // UI Helper Builders
     private GameObject CreatePanel(string name, Transform parent, Vector2 size, Color bgColor)
     {
@@ -894,6 +1099,45 @@ public class StashUIManager : MonoBehaviour
         rt.anchorMax = Vector2.one;
         rt.offsetMin = new Vector2(padX, padY);
         rt.offsetMax = new Vector2(-padX, -padY);
+    }
+
+    private void CreateDecorCard(string name, Transform parent, Vector2 anchor, Vector2 anchoredPos, Vector2 size, float angleZ, Color color)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var rt = go.AddComponent<RectTransform>();
+        rt.anchorMin = anchor;
+        rt.anchorMax = anchor;
+        rt.anchoredPosition = anchoredPos;
+        rt.sizeDelta = size;
+        rt.localRotation = Quaternion.Euler(0f, 0f, angleZ);
+
+        var img = go.AddComponent<Image>();
+        img.sprite = whiteSprite;
+        img.color = color;
+        img.raycastTarget = false;
+    }
+
+    private static Sprite CreateGradientSprite(Color topColor, Color midColor, Color bottomColor)
+    {
+        const int height = 256;
+        var tex = new Texture2D(2, height, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.filterMode = FilterMode.Bilinear;
+
+        for (int y = 0; y < height; y++)
+        {
+            float t = y / (float)(height - 1);
+            Color c = t < 0.5f
+                ? Color.Lerp(bottomColor, midColor, t * 2f)
+                : Color.Lerp(midColor, topColor, (t - 0.5f) * 2f);
+            c.a = 1f;
+            tex.SetPixel(0, y, c);
+            tex.SetPixel(1, y, c);
+        }
+
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, 2, height), new Vector2(0.5f, 0.5f));
     }
 
     private static Sprite CreateWhiteSprite()

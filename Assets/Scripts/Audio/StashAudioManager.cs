@@ -9,6 +9,11 @@ public class StashAudioManager : MonoBehaviour
     [Range(0f, 1f)] public float sfxVolume = 0.75f;
     public bool muted;
 
+    [Header("BGM Settings")]
+    [Range(0f, 1f)] public float bgmVolume = 0.4f;
+    public bool bgmMuted;
+    [SerializeField] private AudioSource bgmSource;
+
     [Header("Optional Audio Clips (Auto-synthesized if null)")]
     [SerializeField] private AudioClip itemPickedClip;
     [SerializeField] private AudioClip dashClip;
@@ -42,6 +47,10 @@ public class StashAudioManager : MonoBehaviour
         }
 
         GenerateFallbackClips();
+        BindBgmSource();
+
+        if (bgmSource != null && !bgmMuted && bgmSource.clip != null && !bgmSource.isPlaying)
+            bgmSource.Play();
     }
 
     private void Update()
@@ -128,6 +137,61 @@ public class StashAudioManager : MonoBehaviour
             PlayClip(comboDepositClip, 1.0f);
         else
             PlayClip(scoreDepositedClip, 0.90f);
+    }
+
+    public bool IsBgmMuted => bgmMuted;
+
+    public void SetBgmMuted(bool isMuted)
+    {
+        bgmMuted = isMuted;
+        BindBgmSource();
+        if (bgmSource != null)
+        {
+            bgmSource.mute = bgmMuted;
+            if (!bgmMuted && bgmSource.clip != null && !bgmSource.isPlaying)
+                bgmSource.Play();
+        }
+    }
+
+    public void ToggleBgmMute() => SetBgmMuted(!bgmMuted);
+
+    private void BindBgmSource()
+    {
+        if (bgmSource == null)
+        {
+            var child = transform.Find("BGMSource");
+            if (child != null)
+                bgmSource = child.GetComponent<AudioSource>();
+        }
+
+        if (bgmSource == null)
+        {
+            var sources = GetComponents<AudioSource>();
+            foreach (var src in sources)
+            {
+                if (src != null && src != sfxSource)
+                {
+                    bgmSource = src;
+                    break;
+                }
+            }
+        }
+
+        if (bgmSource == null)
+        {
+            var bgmGo = GameObject.Find("BGMManager");
+            if (bgmGo != null)
+                bgmSource = bgmGo.GetComponent<AudioSource>();
+        }
+
+        if (bgmSource != null)
+        {
+            bgmSource.playOnAwake = true;
+            bgmSource.spatialBlend = 0f;
+            bgmSource.loop = true;
+            bgmSource.volume = bgmVolume;
+            bgmSource.mute = bgmMuted;
+        }
     }
 
     private void PlayClip(AudioClip clip, float volumeScale)

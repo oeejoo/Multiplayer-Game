@@ -115,15 +115,13 @@ public class StashPlayerController : NetworkBehaviour
 
     private void Update()
     {
-        if (!IsServer)
-        {
-            if (IsSpawned && IsOwner && NetworkManager != null && NetworkManager.IsClient)
-                ProcessInput();
-            ApplyPosition();
-            return;
-        }
+        if (IsSpawned && IsOwner)
+            ProcessInput();
 
-        ServerUpdate();
+        if (IsServer)
+            ServerUpdate();
+        else
+            ApplyPosition();
     }
 
     private void ProcessInput()
@@ -211,12 +209,13 @@ public class StashPlayerController : NetworkBehaviour
     private void CheckDashHits(double now)
     {
         var gm = StashGameManager.Instance;
-        if (gm == null) return;
+        if (gm == null || gm.State.Value != GameState.Running) return;
 
         foreach (var other in gm.GetPlayerControllers())
         {
             if (other == null || other == this || !other.IsSpawned) continue;
-            if (other.CarriedCount.Value < 1 || other.IsInvulnerable.Value) continue;
+            if (other.CarriedCount.Value < 1 || other.IsCarryingGolden.Value) continue;
+            if (other.IsStunned.Value || other.IsInvulnerable.Value) continue;
             if (hitThisDash.Contains(other.OwnerClientId)) continue;
             if (Vector3.Distance(transform.position, other.transform.position) > hitRadius) continue;
 
@@ -227,7 +226,10 @@ public class StashPlayerController : NetworkBehaviour
 
     public void ServerApplyHit(Vector3 attackerPosition)
     {
-        if (!IsServer) return;
+        if (!IsServer || !IsSpawned) return;
+
+        var gm = StashGameManager.Instance;
+        if (gm == null || gm.State.Value != GameState.Running) return;
         if (IsStunned.Value || IsInvulnerable.Value) return;
 
         double now = NetworkManager.ServerTime.Time;
@@ -244,22 +246,8 @@ public class StashPlayerController : NetworkBehaviour
         knockbackVelocity = dir * 8f;
         knockbackEndTime = now + 0.25;
 
-        var gm = StashGameManager.Instance;
-        if (gm != null)
-        {
-            if (IsCarryingGolden.Value)
-            {
-                gm.ServerSpawnDroppedGolden(transform.position);
-                CarriedCount.Value = 0;
-                IsCarryingGolden.Value = false;
-            }
-            else
-            {
-                int dropCount = Mathf.Min(2, CarriedCount.Value);
-                gm.ServerSpawnDroppedItems(transform.position, dropCount);
-                CarriedCount.Value -= dropCount;
-            }
-        }
+        CarriedCount.Value = 0;
+        IsCarryingGolden.Value = false;
 
         NotifyPlayerStunnedRpc();
     }
